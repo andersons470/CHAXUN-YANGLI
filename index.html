@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#132b25">
+  <meta name="description" content="羊礼链上税收与生态资金只读看板。">
+  <title>羊礼 · 链上数据看板</title>
+  <link rel="stylesheet" href="./style.css?v=1">
+  <script defer src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+  <script defer src="./core.js?v=2"></script>
+  <script defer src="./app.js?v=2"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top" aria-label="羊礼看板首页">
+        <span class="brand-mark" aria-hidden="true"><span>G</span></span>
+        <span class="brand-text">羊礼 <small>GOAT FORTUNES</small></span>
+      </a>
+      <div class="topbar-meta">
+        <span class="network"><i></i>BSC 主网</span>
+        <span class="readonly">只读看板</span>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="page">
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <div class="eyebrow"><span></span> ON-CHAIN DASHBOARD</div>
+        <h1 id="page-title">每一份数据，<br><em>都来自链上。</em></h1>
+        <p>关注税收流向与生态资金，一眼查看项目运行状态。</p>
+        <div class="hero-chips">
+          <span><i class="chip-dot"></i>链上公开数据</span>
+          <span>无需连接钱包</span>
+          <span>滚动加载 · 手动刷新</span>
+        </div>
+      </div>
+      <div class="hero-graphic" aria-hidden="true">
+        <div class="orbit orbit-outer"></div>
+        <div class="orbit orbit-inner"></div>
+        <div class="orbit-line orbit-line-one"></div>
+        <div class="orbit-line orbit-line-two"></div>
+        <div class="graphic-core"><span>G</span><small>GF</small></div>
+        <div class="graphic-spark spark-one"></div>
+        <div class="graphic-spark spark-two"></div>
+        <span class="graphic-label label-top">TRANSPARENT</span>
+        <span class="graphic-label label-bottom">BY DESIGN</span>
+      </div>
+    </section>
+
+    <div class="content-intro">
+      <div>
+        <span class="section-kicker">THE OVERVIEW</span>
+        <h2>数据总览</h2>
+      </div>
+      <p>数据保存在当前浏览器，点击各区域右上角的刷新图标更新。</p>
+    </div>
+
+    <section class="dashboard-section" id="tax-section" data-section="tax" aria-labelledby="tax-title">
+      <div class="section-heading">
+        <div class="section-name">
+          <span class="section-icon icon-tax" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M4 17V7m5 10V4m5 13v-7m5 7V6M3 20h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </span>
+          <div><span class="section-kicker">01 / TAX OVERVIEW</span><h2 id="tax-title">税收总览</h2></div>
+        </div>
+        <div class="section-controls">
+          <span class="section-status" id="tax-status" role="status" aria-live="polite">滚动到此处加载</span>
+          <button class="refresh-button" type="button" data-refresh="tax" aria-label="刷新税收总览" title="刷新税收总览">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.5 9a7 7 0 0 1 12-2L20 12M4 12l2.5 5a7 7 0 0 0 12-2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="metrics-grid tax-grid">
+        <article class="metric-card metric-primary">
+          <div class="card-top"><span class="metric-label">代币累计产生税收</span><span class="card-number">01</span></div>
+          <div class="metric-value"><strong data-value="taxTotal">—</strong><span>BNB</span></div>
+          <p class="metric-note">已清算并转入做市金库，含做市回流；不含尚未清算的代币税。</p>
+        </article>
+        <article class="metric-card">
+          <div class="card-top"><span class="metric-label">当前做市池余额</span><span class="metric-icon" aria-hidden="true">↗</span></div>
+          <div class="metric-value"><strong data-value="marketBalance">—</strong><span>BNB</span></div>
+          <p class="metric-note">做市金库中的可用做市账本余额。</p>
+        </article>
+        <article class="metric-card">
+          <div class="card-top"><span class="metric-label">当前生态金库待划转余额</span><span class="metric-icon" aria-hidden="true">↗</span></div>
+          <div class="metric-value"><strong data-value="opsPending">—</strong><span>BNB</span></div>
+          <p class="metric-note">做市金库中待划转至生态金库的运营账本，已扣除已支付的 Gas 补偿。</p>
+        </article>
+      </div>
+      <div class="section-foot">
+        <span id="tax-block">数据尚未加载</span>
+        <a href="https://bscscan.com/address/0x3742D27F00F3F03462bE7d6c569Ce5e1567c68eA" target="_blank" rel="noopener noreferrer">查看做市金库 <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+
+    <section class="dashboard-section" id="ecosystem-section" data-section="ecosystem" aria-labelledby="ecosystem-title">
+      <div class="section-heading">
+        <div class="section-name">
+          <span class="section-icon icon-eco" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 3 4 7v10l8 4 8-4V7l-8-4Zm0 0v9m-8-5 8 5 8-5m-8 5v9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <div><span class="section-kicker">02 / ECOSYSTEM OVERVIEW</span><h2 id="ecosystem-title">生态总览</h2></div>
+        </div>
+        <div class="section-controls">
+          <span class="section-status" id="ecosystem-status" role="status" aria-live="polite">滚动到此处加载</span>
+          <button class="refresh-button" type="button" data-refresh="ecosystem" aria-label="刷新生态总览" title="刷新生态总览">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.5 9a7 7 0 0 1 12-2L20 12M4 12l2.5 5a7 7 0 0 0 12-2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="group-heading">
+        <div><span class="group-accent"></span><h3>三羊礼池</h3><span class="group-subtitle">项目代币账本余额</span></div>
+        <span class="group-badge">LV5 — LV7</span>
+      </div>
+      <div class="metrics-grid pool-grid">
+        <article class="pool-card">
+          <div class="pool-top"><span class="pool-level">LV5</span><span class="pool-name">丰礼池</span><span class="pool-percent">POOL 01</span></div>
+          <div class="metric-value"><strong data-value="pool5Total">—</strong><span data-token-unit>代币</span></div>
+          <p class="metric-note" data-detail="pool5">待分配 + 已划拨未领取</p>
+        </article>
+        <article class="pool-card">
+          <div class="pool-top"><span class="pool-level">LV6</span><span class="pool-name">盛礼池</span><span class="pool-percent">POOL 02</span></div>
+          <div class="metric-value"><strong data-value="pool6Total">—</strong><span data-token-unit>代币</span></div>
+          <p class="metric-note" data-detail="pool6">待分配 + 已划拨未领取</p>
+        </article>
+        <article class="pool-card">
+          <div class="pool-top"><span class="pool-level">LV7</span><span class="pool-name">尊礼池</span><span class="pool-percent">POOL 03</span></div>
+          <div class="metric-value"><strong data-value="pool7Total">—</strong><span data-token-unit>代币</span></div>
+          <p class="metric-note" data-detail="pool7">待分配 + 已划拨未领取</p>
+        </article>
+      </div>
+
+      <div class="group-heading secondary-heading">
+        <div><span class="group-accent"></span><h3>生态资金</h3><span class="group-subtitle">各合约与钱包独立账本</span></div>
+      </div>
+      <div class="metrics-grid eco-grid">
+        <article class="metric-card">
+          <div class="card-top"><span class="metric-label">联创 BNB 奖池余额</span><span class="metric-icon" aria-hidden="true">◇</span></div>
+          <div class="metric-value"><strong data-value="founderPool">—</strong><span>BNB</span></div>
+          <p class="metric-note" data-detail="founderPool">待分配金额，不含已划拨未领取。</p>
+        </article>
+        <article class="metric-card">
+          <div class="card-top"><span class="metric-label">机器人钱包当前余额</span><span class="metric-icon" aria-hidden="true">↗</span></div>
+          <div class="metric-value"><strong data-value="keeperBalance">—</strong><span>BNB</span></div>
+          <p class="metric-note">指定钱包 0xfCae...AF46，同时是营销钱包。</p>
+        </article>
+        <article class="metric-card">
+          <div class="card-top"><span class="metric-label">回购销毁池余额</span><span class="metric-icon" aria-hidden="true">◇</span></div>
+          <div class="metric-value"><strong data-value="burnBudget">—</strong><span>BNB</span></div>
+          <p class="metric-note">业务回购合约中已入账、待回购销毁的 BNB。</p>
+        </article>
+        <article class="metric-card">
+          <div class="card-top"><span class="metric-label">累计回购销毁数量</span><span class="metric-icon" aria-hidden="true">↗</span></div>
+          <div class="metric-value"><strong data-value="burnTotal">—</strong><span data-token-unit>代币</span></div>
+          <p class="metric-note" data-detail="burnTotal">业务回购合约实际转入黑洞的数量，不含直接转入。</p>
+        </article>
+      </div>
+      <p class="history-note" id="history-status" role="status" aria-live="polite">累计销毁将在本区域首次加载时统计。</p>
+      <div class="section-foot">
+        <span id="ecosystem-block">数据尚未加载</span>
+        <div class="source-links">
+          <a href="https://bscscan.com/address/0xbd16dD5DD8E1ea65D14b2ee0a6C2b18B2f3E045D" target="_blank" rel="noopener noreferrer">三羊礼池 <span aria-hidden="true">↗</span></a>
+          <a href="https://bscscan.com/address/0xdE6f5A169aF9c7006D728A55bf90d3822813f9ED" target="_blank" rel="noopener noreferrer">回购合约 <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+
+    <aside class="disclaimer">
+      <span class="disclaimer-icon" aria-hidden="true">i</span>
+      <p>本页仅展示公开链上数据，不连接钱包、不发起交易。余额与累计数据采用不同账本口径，不能直接相加；未领取或未结算资金不代表可立即使用。</p>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <div><strong>羊礼</strong><span>GOAT FORTUNES</span></div>
+    <p>公开可查 · 以链上记录为准</p>
+  </footer>
+</body>
+</html>

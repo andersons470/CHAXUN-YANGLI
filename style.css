@@ -85,6 +85,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #c3a867; outline-offs
 @keyframes spin { to { transform: rotate(360deg); } }
 .metrics-grid { display: grid; gap: 12px; }
 .tax-grid, .pool-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tax-world-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .eco-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .metric-card, .pool-card { min-width: 0; border: 1px solid #eef0e8; border-radius: 13px; background: #f9faf6; padding: 20px 19px 18px; }
 .tax-grid .metric-card { min-height: 158px; }
@@ -169,6 +170,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #c3a867; outline-offs
   .metric-value { margin-top: 14px; }
   .metric-value strong { font-size: 24px; }
   .pool-grid { grid-template-columns: 1fr; }
+  .tax-world-grid { grid-template-columns: 1fr; }
   .pool-card { min-height: 0; }
   .eco-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
   .eco-grid .metric-card { min-height: 140px; padding: 14px; }

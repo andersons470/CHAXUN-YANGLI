@@ -9,6 +9,7 @@
     chainId: 56n,
     rpc: Object.freeze([
       "https://bsc-rpc.publicnode.com",
+      "https://bsc.rpc.blxrbdn.com",
       "https://bsc-dataseed.bnbchain.org"
     ]),
     token: "0x4Cc3Ce00CFE15E160258008F09f42a647C317777",
@@ -55,6 +56,9 @@
     burnEvents: [
       "event BurnBuybackExecuted(uint256 bnbSpent,uint256 tokensBought,uint256 tokensReceivedByDead)",
       "event TaxBuybackExecuted(uint256 indexed day,uint256 bnbSpent,uint256 tokensBought,uint256 tokensReceivedByDead,uint256 remainingBudget)"
+    ],
+    taxWorldEvents: [
+      "event SwapRetryCompleted(bytes32 indexed jobKey,uint8 indexed kind,uint256 indexed sourceId,uint256 epoch,uint256 bnbAmount,uint256 tokenAmount)"
     ]
   });
 
@@ -158,7 +162,10 @@
       throw new Error("代币精度读取异常");
     }
     const tokenSymbol = typeof symbol === "string" && symbol.trim() ? symbol.trim().slice(0, 16) : "代币";
-    const values = { founderPool, founderOutstanding, keeperBalance, burnBudget, burnTotal: null };
+    const values = {
+      founderPool, founderOutstanding, keeperBalance, burnBudget, burnTotal: null,
+      taxWorldTokens: null, taxWorldBNB: null
+    };
     for (const row of poolRows) {
       values[`pool${row.id}Total`] = row.unallocated + row.outstanding;
       values[`pool${row.id}Unallocated`] = row.unallocated;
@@ -274,5 +281,100 @@
     return { total, blockNumber: target, blockHash: targetBlock.hash, eventCount };
   }
 
-  return { CONFIG, ABI, same, cacheIdentity, checkedBlock, verifyBlock, readTax, readEcosystem, readBurnHistory, formatAmount, parseHistoryCache };
+  function parseTaxWorldHistoryCache(raw, targetBlock) {
+    if (!raw) return null;
+    try {
+      const item = JSON.parse(raw);
+      if (item.version !== 1 || item.chainId !== "56" ||
+          !same(item.buyback, CONFIG.buyback) || !same(item.token, CONFIG.token) ||
+          !same(item.prize, CONFIG.prize) || item.startBlock !== CONFIG.buybackStartBlock ||
+          !Number.isSafeInteger(item.blockNumber) || item.blockNumber < CONFIG.buybackStartBlock ||
+          item.blockNumber > targetBlock || !/^0x[0-9a-f]{64}$/i.test(item.blockHash || "") ||
+          typeof item.bnb !== "string" || !/^\d{1,78}$/.test(item.bnb) ||
+          typeof item.tokens !== "string" || !/^\d{1,78}$/.test(item.tokens) ||
+          !Number.isSafeInteger(item.eventCount) || item.eventCount < 0) return null;
+      return { ...item, bnb: BigInt(item.bnb), tokens: BigInt(item.tokens) };
+    } catch {
+      return null;
+    }
+  }
+
+  function saveTaxWorldHistoryCache(storage, item) {
+    if (!storage) return;
+    try {
+      storage.setItem("goat-fortunes-tax-world-history-v1", JSON.stringify({
+        version: 1, chainId: "56", buyback: CONFIG.buyback, token: CONFIG.token,
+        prize: CONFIG.prize, startBlock: CONFIG.buybackStartBlock,
+        blockNumber: item.blockNumber, blockHash: item.blockHash,
+        bnb: String(item.bnb), tokens: String(item.tokens), eventCount: item.eventCount
+      }));
+    } catch {}
+  }
+
+  async function readTaxWorldHistory(ethers, provider, snapshotBlock, storage, onProgress = () => {}) {
+    const target = snapshotBlock.number - CONFIG.historyConfirmations;
+    if (!Number.isSafeInteger(target) || target < CONFIG.buybackStartBlock) {
+      throw new Error("礼池回购历史尚无足够确认区块");
+    }
+    let raw = null;
+    try { raw = storage?.getItem("goat-fortunes-tax-world-history-v1"); } catch {}
+    let cached = parseTaxWorldHistoryCache(raw, target);
+    if (cached) {
+      const anchor = await provider.getBlock(cached.blockNumber);
+      assertBlock(anchor);
+      if (!same(anchor.hash, cached.blockHash)) cached = null;
+    }
+    let bnb = cached?.bnb ?? 0n;
+    let tokens = cached?.tokens ?? 0n;
+    let eventCount = cached?.eventCount ?? 0;
+    let next = cached ? cached.blockNumber + 1 : CONFIG.buybackStartBlock;
+    let lastAnchorHash = cached?.blockHash;
+    const iface = new ethers.Interface(ABI.taxWorldEvents);
+    const topic = iface.getEvent("SwapRetryCompleted").topicHash;
+    const taxWorldKind = ethers.zeroPadValue(ethers.toBeHex(2), 32);
+    while (next <= target) {
+      const last = Math.min(next + CONFIG.historyChunkSize - 1, target);
+      const logs = await provider.getLogs({
+        address: CONFIG.buyback, topics: [topic, null, taxWorldKind], fromBlock: next, toBlock: last
+      });
+      const seen = new Set();
+      for (const log of logs) {
+        if (log.removed || !same(log.address, CONFIG.buyback) ||
+            !Number.isSafeInteger(log.blockNumber) || log.blockNumber < next || log.blockNumber > last ||
+            !/^0x[0-9a-f]{64}$/i.test(log.transactionHash || "") ||
+            !Number.isSafeInteger(log.index) || log.index < 0) {
+          throw new Error("礼池回购事件数据异常");
+        }
+        const key = `${log.transactionHash.toLowerCase()}:${log.index}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const parsed = iface.parseLog(log);
+        if (!parsed || parsed.name !== "SwapRetryCompleted" || parsed.args.kind !== 2n ||
+            typeof parsed.args.bnbAmount !== "bigint" || parsed.args.bnbAmount <= 0n ||
+            typeof parsed.args.tokenAmount !== "bigint" || parsed.args.tokenAmount <= 0n) {
+          throw new Error("礼池回购事件解析失败");
+        }
+        bnb += parsed.args.bnbAmount;
+        tokens += parsed.args.tokenAmount;
+        eventCount++;
+      }
+      const anchor = await provider.getBlock(last);
+      assertBlock(anchor);
+      lastAnchorHash = anchor.hash;
+      saveTaxWorldHistoryCache(storage, { blockNumber: last, blockHash: anchor.hash, bnb, tokens, eventCount });
+      onProgress({ current: last, target, start: CONFIG.buybackStartBlock });
+      next = last + 1;
+    }
+    const targetBlock = await provider.getBlock(target);
+    assertBlock(targetBlock);
+    if (!same(lastAnchorHash, targetBlock.hash)) throw new Error("礼池回购历史区块发生变化");
+    await verifyBlock(provider, snapshotBlock);
+    saveTaxWorldHistoryCache(storage, { blockNumber: target, blockHash: targetBlock.hash, bnb, tokens, eventCount });
+    return { bnb, tokens, blockNumber: target, blockHash: targetBlock.hash, eventCount };
+  }
+
+  return {
+    CONFIG, ABI, same, cacheIdentity, checkedBlock, verifyBlock, readTax, readEcosystem,
+    readBurnHistory, readTaxWorldHistory, formatAmount, parseHistoryCache, parseTaxWorldHistoryCache
+  };
 });

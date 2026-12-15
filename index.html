@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#132b25">
   <meta name="description" content="羊礼链上税收与生态资金只读看板。">
   <title>羊礼 · 链上数据看板</title>
-  <link rel="stylesheet" href="./style.css?v=1">
+  <link rel="stylesheet" href="./style.css?v=2">
   <script defer src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
-  <script defer src="./core.js?v=2"></script>
-  <script defer src="./app.js?v=2"></script>
+  <script defer src="./core.js?v=3"></script>
+  <script defer src="./app.js?v=3"></script>
 </head>
 <body>
   <header class="topbar">
@@ -134,6 +134,24 @@
           <p class="metric-note" data-detail="pool7">待分配 + 已划拨未领取</p>
         </article>
       </div>
+
+      <div class="group-heading secondary-heading">
+        <div><span class="group-accent"></span><h3>税收回购礼池</h3><span class="group-subtitle">新业务合约累计成功回购</span></div>
+      </div>
+      <div class="metrics-grid tax-world-grid">
+        <article class="metric-card">
+          <div class="card-top"><span class="metric-label">累计回购代币数量</span><span class="metric-icon" aria-hidden="true">↗</span></div>
+          <div class="metric-value"><strong data-value="taxWorldTokens">—</strong><span data-token-unit>代币</span></div>
+          <p class="metric-note">生态金库税收分配回购的代币数量，以成功兑换事件为准。</p>
+        </article>
+        <article class="metric-card">
+          <div class="card-top"><span class="metric-label">累计回购消耗</span><span class="metric-icon" aria-hidden="true">◇</span></div>
+          <div class="metric-value"><strong data-value="taxWorldBNB">—</strong><span>BNB</span></div>
+          <p class="metric-note">成功兑换使用的 BNB；不含失败任务和直接注资。</p>
+        </article>
+      </div>
+      <p class="history-note" id="tax-world-history-status" role="status" aria-live="polite">首次加载时统计礼池税收回购历史。</p>
+      <p class="history-note">仅统计新业务回购合约的生态金库分配，不含购买等级分配、矩阵分配或直接注入礼池的代币；生态金库收入也可能包含直接转入的 BNB。</p>
 
       <div class="group-heading secondary-heading">
         <div><span class="group-accent"></span><h3>生态资金</h3><span class="group-subtitle">各合约与钱包独立账本</span></div>

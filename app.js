@@ -46,6 +46,16 @@
           (typeof value.values.burnTotal !== "string" || !/^\d{1,78}$/.test(value.values.burnTotal))) return false;
       if (value.values.burnTotal !== null &&
           (!value.history || !Number.isSafeInteger(value.history.blockNumber))) return false;
+      const tokens = value.values.taxWorldTokens;
+      const bnb = value.values.taxWorldBNB;
+      if (tokens !== undefined || bnb !== undefined || value.taxWorldHistory != null) {
+        if (tokens === null && bnb === null && value.taxWorldHistory == null) return true;
+        if (typeof tokens !== "string" || !/^\d{1,78}$/.test(tokens) ||
+            typeof bnb !== "string" || !/^\d{1,78}$/.test(bnb) ||
+            !value.taxWorldHistory || !Number.isSafeInteger(value.taxWorldHistory.blockNumber) ||
+            !Number.isSafeInteger(value.taxWorldHistory.eventCount) ||
+            value.taxWorldHistory.eventCount < 0) return false;
+      }
     }
     return true;
   }
@@ -82,7 +92,7 @@
     throw lastError || new Error("主网节点不可用");
   }
 
-  async function readHistoryWithFallback(primary, snapshot, progress) {
+  async function readHistoryWithFallback(primary, snapshot, progress, reader) {
     const targetBlock = {
       number: snapshot.blockNumber,
       hash: snapshot.blockHash,
@@ -96,7 +106,7 @@
         if (BigInt(chainId) !== core.CONFIG.chainId) throw new Error("读取节点不是 BSC 主网");
         const anchor = await provider.getBlock(snapshot.blockNumber);
         if (!anchor || !core.same(anchor.hash, snapshot.blockHash)) throw new Error("节点区块不一致");
-        return await core.readBurnHistory(window.ethers, provider, targetBlock, storage, progress);
+        return await reader(window.ethers, provider, targetBlock, storage, progress);
       } catch (error) {
         lastError = error;
       }
@@ -132,6 +142,24 @@
     node.classList.toggle("is-error", Boolean(info.stale));
   }
 
+  function updateTaxWorldHistory(snapshot) {
+    const node = document.getElementById("tax-world-history-status");
+    const info = snapshot.taxWorldHistory;
+    if (snapshot.values.taxWorldTokens === undefined) {
+      node.textContent = "新指标尚未统计，点击生态总览右上角刷新。";
+      node.classList.remove("is-error");
+      return;
+    }
+    if (!info || snapshot.values.taxWorldTokens === null || snapshot.values.taxWorldBNB === null) {
+      node.textContent = "礼池回购历史暂不可用，未显示不完整的累计值。";
+      node.classList.add("is-error");
+      return;
+    }
+    const prefix = info.stale ? "历史更新失败，保留上次缓存" : `已核对 ${info.eventCount} 笔成功回购`;
+    node.textContent = `${prefix}，统计至区块 ${info.blockNumber.toLocaleString("en-US")}（至少落后 12 个区块）。`;
+    node.classList.toggle("is-error", Boolean(info.stale));
+  }
+
   function render(kind, snapshot) {
     const data = snapshot.values;
     const block = document.getElementById(`${kind}-block`);
@@ -147,6 +175,9 @@
       const detail = document.querySelector(`[data-detail="pool${id}"]`);
       detail.textContent = `待分配 ${core.formatAmount(data[`pool${id}Unallocated`], decimals, 2, true)} · 已划拨未领取 ${core.formatAmount(data[`pool${id}Outstanding`], decimals, 2, true)}`;
     }
+    showValue("taxWorldTokens", data.taxWorldTokens, decimals, 2, true);
+    showValue("taxWorldBNB", data.taxWorldBNB);
+    updateTaxWorldHistory(snapshot);
     for (const key of ["founderPool", "keeperBalance", "burnBudget"]) showValue(key, data[key]);
     showValue("burnTotal", data.burnTotal, decimals, 2, true);
     document.querySelector('[data-detail="founderPool"]').textContent =
@@ -182,21 +213,39 @@
             const done = progress.current - progress.start + 1;
             const total = progress.target - progress.start + 1;
             historyNode.textContent = `正在核对回购销毁历史：${Math.min(100, Math.floor(done * 100 / total))}%`;
-          });
+          }, core.readBurnHistory);
           result.values.burnTotal = String(history.total);
           result.history = { blockNumber: history.blockNumber, eventCount: history.eventCount, stale: false };
         } catch {
           result.values.burnTotal = old?.values?.burnTotal ?? null;
           result.history = old?.history ? { ...old.history, stale: true } : null;
         }
+        const taxWorldNode = document.getElementById("tax-world-history-status");
+        taxWorldNode.textContent = "正在核对礼池税收回购历史…";
+        taxWorldNode.classList.remove("is-error");
+        try {
+          const history = await readHistoryWithFallback(provider, result, progress => {
+            const done = progress.current - progress.start + 1;
+            const total = progress.target - progress.start + 1;
+            taxWorldNode.textContent = `正在核对礼池税收回购历史：${Math.min(100, Math.floor(done * 100 / total))}%`;
+          }, core.readTaxWorldHistory);
+          result.values.taxWorldTokens = String(history.tokens);
+          result.values.taxWorldBNB = String(history.bnb);
+          result.taxWorldHistory = { blockNumber: history.blockNumber, eventCount: history.eventCount, stale: false };
+        } catch {
+          result.values.taxWorldTokens = old?.values?.taxWorldTokens ?? null;
+          result.values.taxWorldBNB = old?.values?.taxWorldBNB ?? null;
+          result.taxWorldHistory = old?.taxWorldHistory ? { ...old.taxWorldHistory, stale: true } : null;
+        }
       }
       state.snapshot = result;
       const saved = storageWrite(state.cacheKey, JSON.stringify(result));
       render(kind, result);
-      if (kind === "ecosystem" && result.history?.stale) {
-        setStatus(kind, "余额已更新 · 销毁历史保留缓存", true);
-      } else if (kind === "ecosystem" && result.values.burnTotal === null) {
-        setStatus(kind, "余额已更新 · 销毁历史不可用", true);
+      if (kind === "ecosystem" && (result.history?.stale || result.taxWorldHistory?.stale)) {
+        setStatus(kind, "余额已更新 · 部分历史保留缓存", true);
+      } else if (kind === "ecosystem" &&
+          (result.values.burnTotal === null || result.values.taxWorldTokens === null)) {
+        setStatus(kind, "余额已更新 · 部分历史不可用", true);
       } else {
         setStatus(kind, saved ? "已更新 · 手动刷新" : "已更新 · 缓存不可用");
       }
